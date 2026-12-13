@@ -7,6 +7,8 @@ import { Modal } from "@/components/ui/Modal";
 import { Input, Select } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
 import { ID_PROOF_TYPES } from "@/lib/constants";
+import { ProofScanner } from "./ProofScanner";
+import { fillEmptyFields } from "@/lib/proofOcr";
 
 const PHONE_RE = /^[6-9]\d{9}$/;
 
@@ -19,6 +21,10 @@ export interface CustomerFormValue {
   idProofNumber: string;
   address: string;
   emergencyContact: string;
+  licenceFrontUrl: string | null;
+  licenceBackUrl: string | null;
+  idProofFrontUrl: string | null;
+  idProofBackUrl: string | null;
 }
 
 export const emptyCustomerForm: CustomerFormValue = {
@@ -30,6 +36,10 @@ export const emptyCustomerForm: CustomerFormValue = {
   idProofNumber: "",
   address: "",
   emergencyContact: "",
+  licenceFrontUrl: null,
+  licenceBackUrl: null,
+  idProofFrontUrl: null,
+  idProofBackUrl: null,
 };
 
 interface CustomerFormModalProps {
@@ -53,6 +63,10 @@ export function CustomerFormModal({ open, onOpenChange, customer, onCreated }: C
           idProofNumber: customer.idProofNumber,
           address: customer.address,
           emergencyContact: customer.emergencyContact ?? "",
+          licenceFrontUrl: customer.licenceFrontUrl ?? null,
+          licenceBackUrl: customer.licenceBackUrl ?? null,
+          idProofFrontUrl: customer.idProofFrontUrl ?? null,
+          idProofBackUrl: customer.idProofBackUrl ?? null,
         }
       : emptyCustomerForm
   );
@@ -65,6 +79,9 @@ export function CustomerFormModal({ open, onOpenChange, customer, onCreated }: C
 
   function validate() {
     const e: Record<string, string> = {};
+    // New customers need proof photos; older customers may not have them yet.
+    if (!isEdit && !form.licenceFrontUrl) e.licenceFrontUrl = "Required";
+    if (!isEdit && !form.idProofFrontUrl) e.idProofFrontUrl = "Required";
     if (!form.fullName.trim()) e.fullName = "Required";
     if (!PHONE_RE.test(form.mobile)) e.mobile = "Enter a valid 10-digit mobile number";
     if (!form.drivingLicenceNumber.trim()) e.drivingLicenceNumber = "Required";
@@ -119,7 +136,13 @@ export function CustomerFormModal({ open, onOpenChange, customer, onCreated }: C
         </>
       }
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <ProofScanner
+        photos={form}
+        onPhotosChange={(p) => setForm((f) => ({ ...f, ...p }))}
+        onExtracted={(d) => setForm((f) => fillEmptyFields(f, d))}
+        errors={errors}
+      />
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5">
         <Input
           label="Full Name"
           required

@@ -1,3 +1,5 @@
+import { planBaseRent, planEndAt, type RentalPlan } from "./rentalPlans";
+
 /**
  * Single source of truth for rental duration and billing math. Every screen
  * that shows or charges for rental duration (booking detail, return drawer,
@@ -49,7 +51,12 @@ export function formatDuration(d: RentalDuration): string {
 export interface RentalBillInput {
   pickupAt: Date;
   returnAt: Date;
+  /** Rental plan the booking was sold on (see rentalPlans.ts). */
+  rentalPlan: RentalPlan;
+  planUnits: number;
+  /** Price of one plan block (24-hour or 12-hour rate). Ignored for CUSTOM. */
   dailyRate: number;
+  customAmount?: number | null;
   extraKmRate: number;
   extraKm?: number;
   damageCharge?: number;
@@ -64,24 +71,31 @@ export interface RentalBillResult {
   damageCharge: number;
   otherPenalty: number;
   discount: number;
-  /** Base Rental + Extra Hour + Extra KM + Damage + Penalty - Discount, floored at 0. */
+  /** When the booked plan ends, or null for CUSTOM. */
+  planEndAt: Date | null;
+  /** True when the return is after the plan ends: staff should extend the plan first. */
+  returnedLate: boolean;
+  /** Base Rental + Extra KM + Damage + Penalty - Discount, floored at 0. */
   finalTotal: number;
 }
 
 /**
- * Base Rental + Extra Hour Charges + Extra KM Charges + Damage Charge
- * + Other Penalty - Discount = Final Total. Always recomputed from scratch
- * (never incrementally adjusted) so it can never double-count or silently
- * drop a component.
+ * Base Rental + Extra KM Charges + Damage Charge + Other Penalty - Discount
+ * = Final Total. Base Rental comes from the booked plan (units x rate, or the
+ * custom amount), not from the measured duration: a late return is billed
+ * by extending the plan, never automatically. Always recomputed from scratch
+ * so it can never double-count or silently drop a component.
  */
 export function calculateRentalBill(input: RentalBillInput): RentalBillResult {
   const duration = calculateRentalDuration(input.pickupAt, input.returnAt);
-  const baseRental = duration.days * input.dailyRate;
+  const baseRental = planBaseRent(input.rentalPlan, input.planUnits, input.dailyRate, input.customAmount);
+  const end = planEndAt(input.pickupAt, input.rentalPlan, input.planUnits);
+  const returnedLate = !!end && input.returnAt.getTime() > end.getTime();
   const extraKmCharge = (input.extraKm ?? 0) * input.extraKmRate;
   const damageCharge = input.damageCharge ?? 0;
   const otherPenalty = input.otherPenalty ?? 0;
   const discount = input.discount ?? 0;
   const rawTotal = baseRental + extraKmCharge + damageCharge + otherPenalty - discount;
   const finalTotal = Math.max(0, Math.round(rawTotal * 100) / 100);
-  return { duration, baseRental, extraKmCharge, damageCharge, otherPenalty, discount, finalTotal };
+  return { duration, baseRental, extraKmCharge, damageCharge, otherPenalty, discount, planEndAt: end, returnedLate, finalTotal };
 }

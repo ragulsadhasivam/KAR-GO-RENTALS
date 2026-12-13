@@ -192,7 +192,12 @@ export function VehicleDetailClient({ vehicle, finance, utilisation }: { vehicle
                 <CardTitle>Rental Pricing</CardTitle>
               </CardHeader>
               <div className="grid grid-cols-3 gap-4">
-                <InfoItem icon={IndianRupee} label="Daily Rate" value={formatCurrency(vehicle.pricing.dailyRate)} />
+                <InfoItem icon={IndianRupee} label="24 Hours Rate" value={formatCurrency(vehicle.pricing.dailyRate)} />
+                <InfoItem
+                  icon={IndianRupee}
+                  label="12 Hours Rate"
+                  value={vehicle.pricing.halfDayRate ? formatCurrency(vehicle.pricing.halfDayRate) : "Not set"}
+                />
                 <InfoItem icon={IndianRupee} label="Extra KM Rate" value={formatCurrency(vehicle.pricing.extraKmRate)} />
               </div>
             </Card>

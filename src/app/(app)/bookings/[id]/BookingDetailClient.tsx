@@ -22,6 +22,7 @@ import {
   MessageCircle,
   Ban,
   XCircle,
+  Pencil,
 } from "lucide-react";
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
 import { StatusPill, Badge } from "@/components/ui/StatusPill";
@@ -31,6 +32,8 @@ import { HandoverDrawer } from "@/components/bookings/HandoverDrawer";
 import { ReturnDrawer } from "@/components/bookings/ReturnDrawer";
 import { AddPaymentModal } from "@/components/bookings/AddPaymentModal";
 import { CancelBookingDialog } from "@/components/bookings/CancelBookingDialog";
+import { EditBookingDrawer } from "@/components/bookings/EditBookingDrawer";
+import { PLAN_INFO, describePlan, planBaseRent, planEndAt, toRentalPlan } from "@/lib/rentalPlans";
 import { formatCurrency, formatDateTime, vehicleName, cn, getPaymentStatus } from "@/lib/utils";
 import { calculateRentalDuration, formatDuration } from "@/lib/rentalBilling";
 
@@ -43,7 +46,7 @@ const WHATSAPP_BADGE: Record<string, { label: string; tone: "success" | "warning
   not_sent: { label: "WhatsApp Not Sent", tone: "neutral" },
 };
 
-export function BookingDetailClient({ booking }: { booking: any }) {
+export function BookingDetailClient({ booking, vehicles }: { booking: any; vehicles: any[] }) {
   const router = useRouter();
   const [handoverOpen, setHandoverOpen] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
@@ -51,6 +54,12 @@ export function BookingDetailClient({ booking }: { booking: any }) {
   const [resendingWhatsapp, setResendingWhatsapp] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editKey, setEditKey] = useState(0);
+  const openEdit = () => {
+    setEditKey((k) => k + 1);
+    setEditOpen(true);
+  };
 
   const paid = booking.payments.reduce((s: number, p: any) => s + p.amount, 0);
   const balance = booking.totalAmount - paid;
@@ -63,6 +72,11 @@ export function BookingDetailClient({ booking }: { booking: any }) {
   const whatsappBadge = WHATSAPP_BADGE[booking.whatsappStatus] ?? WHATSAPP_BADGE.not_sent;
   const canResendWhatsapp = booking.whatsappStatus !== "sent";
   const canCancel = booking.status === "BOOKED";
+  const canEdit = booking.status === "BOOKED" || booking.status === "ACTIVE";
+  const rentalPlan = toRentalPlan(booking.rentalPlan);
+  const planEnd = planEndAt(new Date(booking.pickupAt), rentalPlan, booking.planUnits);
+  const planAmount = planBaseRent(rentalPlan, booking.planUnits, booking.dailyRate, booking.customAmount);
+  const isOverdue = booking.status === "ACTIVE" && !!planEnd && planEnd.getTime() < Date.now();
 
   async function handleCancelBooking() {
     setCancelling(true);
@@ -151,6 +165,11 @@ export function BookingDetailClient({ booking }: { booking: any }) {
                 <MessageCircle className="size-4" /> Resend WhatsApp
               </Button>
             )}
+            {canEdit && (
+              <Button variant="secondary" onClick={openEdit}>
+                <Pencil className="size-4" /> Edit
+              </Button>
+            )}
             {canCancel && (
               <Button variant="danger" onClick={() => setCancelOpen(true)}>
                 <Ban className="size-4" /> Cancel Booking
@@ -211,7 +230,29 @@ export function BookingDetailClient({ booking }: { booking: any }) {
                 value={duration ? formatDuration(duration) : "Calculated at return"}
               />
               <Info icon={MapPin} label="Pickup Location" value={booking.pickupLocation} />
+              <Info icon={ClipboardList} label="Rental Plan" value={PLAN_INFO[rentalPlan].label} />
+              <Info
+                icon={IndianRupee}
+                label="Plan Amount"
+                value={`${formatCurrency(planAmount)}${rentalPlan === "CUSTOM" ? "" : ` (${describePlan(rentalPlan, booking.planUnits, formatCurrency(booking.dailyRate))})`}`}
+              />
+              <Info
+                icon={Calendar}
+                label="Plan Ends"
+                value={planEnd ? formatDateTime(planEnd) : "Open (custom plan)"}
+                highlight={isOverdue}
+              />
             </div>
+            {isOverdue && (
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning-500/30 bg-warning-500/10 px-3.5 py-2.5">
+                <p className="text-[12.5px] text-warning-400">
+                  The plan has ended and the car is still out. Extend the plan so the extra time is billed.
+                </p>
+                <Button size="sm" variant="secondary" onClick={openEdit}>
+                  Extend Plan
+                </Button>
+              </div>
+            )}
           </Card>
 
           <Card padding="md">
@@ -368,11 +409,19 @@ export function BookingDetailClient({ booking }: { booking: any }) {
         bookingId={booking.id}
         startingKm={booking.handover?.startingKm ?? booking.vehicle.currentKm}
         pickupAt={booking.pickupAt}
+        rentalPlan={rentalPlan}
+        planUnits={booking.planUnits}
+        customAmount={booking.customAmount}
         dailyRate={booking.dailyRate}
         extraKmRate={booking.extraKmRate}
         discount={booking.discount}
         amountPaid={paid}
+        onExtendPlan={() => {
+          setReturnOpen(false);
+          openEdit();
+        }}
       />
+      {canEdit && <EditBookingDrawer key={editKey} open={editOpen} onOpenChange={setEditOpen} booking={booking} vehicles={vehicles} />}
       <AddPaymentModal
         open={paymentOpen}
         onOpenChange={setPaymentOpen}

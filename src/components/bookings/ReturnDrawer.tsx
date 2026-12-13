@@ -9,7 +9,8 @@ import { Input, Select, Textarea } from "@/components/ui/Field";
 import { PhotoUploader } from "@/components/ui/PhotoUploader";
 import { SignaturePad } from "@/components/ui/SignaturePad";
 import { FUEL_LEVELS } from "@/lib/constants";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, formatDateTime } from "@/lib/utils";
+import { PLAN_INFO, describePlan, type RentalPlan } from "@/lib/rentalPlans";
 import { calculateRentalBill, formatDuration } from "@/lib/rentalBilling";
 
 export function ReturnDrawer({
@@ -18,20 +19,29 @@ export function ReturnDrawer({
   bookingId,
   startingKm,
   pickupAt,
+  rentalPlan,
+  planUnits,
+  customAmount,
   dailyRate,
   extraKmRate,
   discount,
   amountPaid,
+  onExtendPlan,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   bookingId: string;
   startingKm: number;
   pickupAt: string | Date;
+  rentalPlan: RentalPlan;
+  planUnits: number;
+  customAmount: number | null;
   dailyRate: number;
   extraKmRate: number;
   discount: number;
   amountPaid: number;
+  /** Opens the booking edit drawer so the plan can be extended. */
+  onExtendPlan?: () => void;
 }) {
   const router = useRouter();
   const [endingKm, setEndingKm] = useState(startingKm);
@@ -56,6 +66,9 @@ export function ReturnDrawer({
     return calculateRentalBill({
       pickupAt: pickup,
       returnAt: returnDate,
+      rentalPlan,
+      planUnits,
+      customAmount,
       dailyRate,
       extraKmRate,
       extraKm,
@@ -63,7 +76,7 @@ export function ReturnDrawer({
       otherPenalty,
       discount,
     });
-  }, [isReturnAfterPickup, returnDate, pickup, dailyRate, extraKmRate, extraKm, damageCharge, otherPenalty, discount]);
+  }, [isReturnAfterPickup, returnDate, pickup, rentalPlan, planUnits, customAmount, dailyRate, extraKmRate, extraKm, damageCharge, otherPenalty, discount]);
 
   const distanceTravelled = Math.max(0, endingKm - startingKm);
   const projectedBalance = bill ? Math.max(0, bill.finalTotal - amountPaid) : null;
@@ -182,12 +195,28 @@ export function ReturnDrawer({
 
         <div className="rounded-xl border border-border-subtle bg-surface-2 p-4">
           <p className="text-meta mb-3">Bill Preview</p>
+          {bill?.returnedLate && bill.planEndAt && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning-500/30 bg-warning-500/10 px-3 py-2.5">
+              <p className="text-[12.5px] text-warning-400">
+                Returned after the plan ended ({formatDateTime(bill.planEndAt)}). Late time is not charged automatically.
+                Extend the plan first if it should be billed.
+              </p>
+              {onExtendPlan && (
+                <Button size="sm" variant="secondary" onClick={onExtendPlan}>
+                  Extend Plan
+                </Button>
+              )}
+            </div>
+          )}
           {!bill ? (
             <p className="text-secondary">Enter a valid return date and time to see the calculated bill.</p>
           ) : (
             <div className="space-y-2">
               <BillRow label={`Rental Duration (${formatDuration(bill.duration)})`} value="" muted />
-              <BillRow label={`Base Rental (${bill.duration.days} day${bill.duration.days === 1 ? "" : "s"} × ${formatCurrency(dailyRate)})`} value={formatCurrency(bill.baseRental)} />
+              <BillRow
+                label={`Base Rental (${PLAN_INFO[rentalPlan].label} plan: ${describePlan(rentalPlan, planUnits, formatCurrency(dailyRate))})`}
+                value={formatCurrency(bill.baseRental)}
+              />
               <BillRow label={`Extra KM (${extraKm} × ${formatCurrency(extraKmRate)})`} value={formatCurrency(bill.extraKmCharge)} />
               <BillRow label="Damage Charge" value={formatCurrency(bill.damageCharge)} />
               <BillRow label="Other Penalty" value={formatCurrency(bill.otherPenalty)} />

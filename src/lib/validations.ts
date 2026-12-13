@@ -51,6 +51,7 @@ export type VehicleInput = z.infer<typeof vehicleSchema>;
 export const pricingSchema = z.object({
   vehicleId: requiredStr("Vehicle"),
   dailyRate: z.coerce.number().min(0, "Enter a valid daily rate"),
+  halfDayRate: z.coerce.number().min(0, "Enter a valid 12-hour rate").default(0),
   extraHourRate: z.coerce.number().min(0).default(0),
   extraKmRate: z.coerce.number().min(0, "Enter a valid extra KM rate"),
 });
@@ -88,6 +89,10 @@ export const customerSchema = z.object({
   idProofNumber: requiredStr("ID proof number"),
   address: requiredStr("Address"),
   emergencyContact: z.string().optional().nullable(),
+  licenceFrontUrl: z.string().optional().nullable(),
+  licenceBackUrl: z.string().optional().nullable(),
+  idProofFrontUrl: z.string().optional().nullable(),
+  idProofBackUrl: z.string().optional().nullable(),
 });
 export type CustomerInput = z.infer<typeof customerSchema>;
 
