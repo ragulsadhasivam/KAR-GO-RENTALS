@@ -149,7 +149,7 @@ function BusinessSection({ business }: { business: any }) {
 function RentalSection({ vehicles, business }: { vehicles: any[]; business: any }) {
   const router = useRouter();
   const [prices, setPrices] = useState<Record<string, any>>(
-    Object.fromEntries(vehicles.map((v) => [v.id, v.pricing ?? { dailyRate: "", extraHourRate: "", extraKmRate: "" }]))
+    Object.fromEntries(vehicles.map((v) => [v.id, v.pricing ?? { dailyRate: "", halfDayRate: "", extraHourRate: "", extraKmRate: "" }]))
   );
   const [terms, setTerms] = useState(business.rentalTerms ?? "");
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -201,10 +201,16 @@ function RentalSection({ vehicles, business }: { vehicles: any[]; business: any 
               <p className="text-card-title mb-3">{vehicleName(v)}</p>
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
                 <Input
-                  label="Daily Rate"
+                  label="24 Hours Rate"
                   type="number"
                   value={prices[v.id]?.dailyRate ?? ""}
                   onChange={(e) => setPrices((p) => ({ ...p, [v.id]: { ...p[v.id], dailyRate: e.target.value } }))}
+                />
+                <Input
+                  label="12 Hours Rate"
+                  type="number"
+                  value={prices[v.id]?.halfDayRate || ""}
+                  onChange={(e) => setPrices((p) => ({ ...p, [v.id]: { ...p[v.id], halfDayRate: e.target.value } }))}
                 />
                 <Input
                   label="Extra KM Rate"

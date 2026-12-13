@@ -30,6 +30,7 @@ export function VehicleFormModal({ open, onOpenChange, vehicle }: VehicleFormMod
     purchasePrice: vehicle?.purchasePrice ?? "",
     currentKm: vehicle?.currentKm ?? 0,
     dailyRate: vehicle?.pricing?.dailyRate ?? "",
+    halfDayRate: vehicle?.pricing?.halfDayRate || "",
     extraHourRate: vehicle?.pricing?.extraHourRate ?? "",
     extraKmRate: vehicle?.pricing?.extraKmRate ?? "",
   });
@@ -68,6 +69,7 @@ export function VehicleFormModal({ open, onOpenChange, vehicle }: VehicleFormMod
       currentKm: Number(form.currentKm),
       pricing: {
         dailyRate: Number(form.dailyRate),
+        halfDayRate: Number(form.halfDayRate || 0),
         extraHourRate: 0,
         extraKmRate: Number(form.extraKmRate || 0),
       },
@@ -154,13 +156,14 @@ export function VehicleFormModal({ open, onOpenChange, vehicle }: VehicleFormMod
           <p className="text-card-title mb-3">Rental Pricing</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Input
-              label="Daily Rate"
+              label="24 Hours Rate"
               type="number"
               required
               value={form.dailyRate}
               error={errors.dailyRate}
               onChange={(e) => set("dailyRate", e.target.value)}
             />
+            <Input label="12 Hours Rate" type="number" value={form.halfDayRate} onChange={(e) => set("halfDayRate", e.target.value)} />
             <Input label="Extra KM Rate" type="number" value={form.extraKmRate} onChange={(e) => set("extraKmRate", e.target.value)} />
           </div>
         </div>

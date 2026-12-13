@@ -8,6 +8,10 @@ import { Drawer } from "@/components/ui/Drawer";
 import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Field";
 import { CustomerPicker } from "./CustomerPicker";
+import { PlanFields, type PlanValue } from "./PlanFields";
+import { ProofScanner } from "@/components/customers/ProofScanner";
+import { fillEmptyFields } from "@/lib/proofOcr";
+import { planRateFromPricing } from "@/lib/rentalPlans";
 import { PAYMENT_METHODS, ID_PROOF_TYPES } from "@/lib/constants";
 import { cn, vehicleName } from "@/lib/utils";
 
@@ -30,16 +34,18 @@ export function NewBookingDrawer({ open, onOpenChange, vehicles }: NewBookingDra
     idProofNumber: "",
     address: "",
     emergencyContact: "",
+    licenceFrontUrl: null as string | null,
+    licenceBackUrl: null as string | null,
+    idProofFrontUrl: null as string | null,
+    idProofBackUrl: null as string | null,
   });
 
   const [vehicleId, setVehicleId] = useState(vehicles[0]?.id ?? "");
   const [pickupDate, setPickupDate] = useState("");
   const [pickupTime, setPickupTime] = useState("10:00");
-  const [returnDate, setReturnDate] = useState("");
-  const [returnTime, setReturnTime] = useState("10:00");
   const [pickupLocation, setPickupLocation] = useState("");
 
-  const [dailyRate, setDailyRate] = useState(0);
+  const [plan, setPlan] = useState<PlanValue>({ rentalPlan: "24HR", planUnits: 1, rate: 0, customAmount: 0 });
   const [extraKmRate, setExtraKmRate] = useState(0);
   const [discount, setDiscount] = useState(0);
 
@@ -51,19 +57,15 @@ export function NewBookingDrawer({ open, onOpenChange, vehicles }: NewBookingDra
 
   const selectedVehicle = vehicles.find((v) => v.id === vehicleId);
 
+  // Reset the plan rate and extra-KM rate from the chosen car's pricing.
   useEffect(() => {
     if (selectedVehicle?.pricing) {
-      setDailyRate(selectedVehicle.pricing.dailyRate);
+      setPlan((p) => ({ ...p, rate: planRateFromPricing(p.rentalPlan, selectedVehicle.pricing) }));
       setExtraKmRate(selectedVehicle.pricing.extraKmRate || 10);
     }
   }, [vehicleId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pickupAt = useMemo(() => (pickupDate ? new Date(`${pickupDate}T${pickupTime}`) : null), [pickupDate, pickupTime]);
-
-  const expectedReturnAt = useMemo(
-    () => (returnDate ? new Date(`${returnDate}T${returnTime}`) : null),
-    [returnDate, returnTime]
-  );
 
   function resetAndClose() {
     onOpenChange(false);
@@ -73,6 +75,8 @@ export function NewBookingDrawer({ open, onOpenChange, vehicles }: NewBookingDra
     const e: Record<string, string> = {};
     if (mode === "existing" && !customer) e.customer = "Select a customer";
     if (mode === "new") {
+      if (!newCustomer.licenceFrontUrl) e.licenceFrontUrl = "Required";
+      if (!newCustomer.idProofFrontUrl) e.idProofFrontUrl = "Required";
       if (!newCustomer.fullName.trim()) e.fullName = "Required";
       if (!/^[6-9]\d{9}$/.test(newCustomer.mobile)) e.mobile = "Enter a valid 10-digit mobile number";
       if (!newCustomer.drivingLicenceNumber.trim()) e.drivingLicenceNumber = "Required";
@@ -86,9 +90,11 @@ export function NewBookingDrawer({ open, onOpenChange, vehicles }: NewBookingDra
       e.vehicleId = "This vehicle is in service";
     }
     if (!pickupDate) e.pickupDate = "Required";
-    if (!returnDate) e.returnDate = "Required";
-    else if (pickupAt && expectedReturnAt && expectedReturnAt <= pickupAt) {
-      e.returnDate = "Return must be after pickup";
+    if (plan.rentalPlan === "CUSTOM") {
+      if (!(plan.customAmount > 0)) e.customAmount = "Enter the amount";
+    } else {
+      if (!(plan.planUnits >= 1)) e.planUnits = "At least 1";
+      if (!(plan.rate > 0)) e.rate = "Set a rate for this plan";
     }
     if (!pickupLocation.trim()) e.pickupLocation = "Required";
     if (amountPaid < 0) e.amountPaid = "Enter a valid amount";
@@ -105,9 +111,11 @@ export function NewBookingDrawer({ open, onOpenChange, vehicles }: NewBookingDra
         newCustomer: mode === "new" ? newCustomer : undefined,
         vehicleId,
         pickupAt: pickupAt?.toISOString(),
-        expectedReturnAt: expectedReturnAt?.toISOString(),
         pickupLocation,
-        dailyRate,
+        rentalPlan: plan.rentalPlan,
+        planUnits: plan.planUnits,
+        dailyRate: plan.rate,
+        customAmount: plan.rentalPlan === "CUSTOM" ? plan.customAmount : null,
         extraHourRate: 0,
         extraKmRate,
         discount,
@@ -176,6 +184,13 @@ export function NewBookingDrawer({ open, onOpenChange, vehicles }: NewBookingDra
               {errors.customer && <p className="text-[12px] text-danger-400 mt-1.5">{errors.customer}</p>}
             </div>
           ) : (
+            <div className="space-y-5">
+            <ProofScanner
+              photos={newCustomer}
+              onPhotosChange={(p) => setNewCustomer((c) => ({ ...c, ...p }))}
+              onExtracted={(d) => setNewCustomer((c) => fillEmptyFields(c, d))}
+              errors={errors}
+            />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input
                 label="Full Name"
@@ -242,6 +257,7 @@ export function NewBookingDrawer({ open, onOpenChange, vehicles }: NewBookingDra
                 wrapClassName="sm:col-span-2"
               />
             </div>
+            </div>
           )}
         </Section>
 
@@ -281,17 +297,6 @@ export function NewBookingDrawer({ open, onOpenChange, vehicles }: NewBookingDra
             <Input label="Pickup Date" type="date" required value={pickupDate} error={errors.pickupDate} onChange={(e) => setPickupDate(e.target.value)} />
             <Input label="Pickup Time" type="time" value={pickupTime} onChange={(e) => setPickupTime(e.target.value)} />
             <Input
-              label="Expected Return Date"
-              type="date"
-              required
-              min={pickupDate || undefined}
-              value={returnDate}
-              error={errors.returnDate}
-              hint="Blocks these dates for this car only"
-              onChange={(e) => setReturnDate(e.target.value)}
-            />
-            <Input label="Expected Return Time" type="time" value={returnTime} onChange={(e) => setReturnTime(e.target.value)} />
-            <Input
               label="Pickup Location"
               required
               value={pickupLocation}
@@ -302,17 +307,23 @@ export function NewBookingDrawer({ open, onOpenChange, vehicles }: NewBookingDra
           </div>
         </Section>
 
-        <Section title="Pricing">
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-            <Input label="Daily Rate" type="number" value={dailyRate} onChange={(e) => setDailyRate(Number(e.target.value))} />
+        <Section title="Plan & Pricing">
+          <PlanFields
+            value={plan}
+            onChange={setPlan}
+            pickupAt={pickupAt}
+            errors={errors}
+            onPlanChange={(p) => setPlan((v) => ({ ...v, rentalPlan: p, planUnits: 1, rate: planRateFromPricing(p, selectedVehicle?.pricing) }))}
+          />
+          <div className="grid grid-cols-2 gap-4 mt-4">
             <Input label="Extra KM Rate" type="number" value={extraKmRate} onChange={(e) => setExtraKmRate(Number(e.target.value))} />
             <Input label="Discount" type="number" value={discount} onChange={(e) => setDiscount(Number(e.target.value))} />
           </div>
           <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-border-subtle bg-surface-2 px-3.5 py-3 text-[12.5px] text-ink-3">
             <Info className="size-3.5 mt-0.5 shrink-0" />
             <p>
-              The final rental amount depends on the actual rental duration and will be calculated automatically when
-              the vehicle is returned.
+              Extra KM, damage and penalties are added when the vehicle is returned. If the customer keeps the car past
+              the plan end, extend the plan from the booking&apos;s Edit button.
             </p>
           </div>
         </Section>

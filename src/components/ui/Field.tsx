@@ -97,11 +97,12 @@ interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   hint?: string;
   required?: boolean;
   placeholder?: string;
+  wrapClassName?: string;
 }
 
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(
-  ({ label, error, hint, required, className, placeholder, children, ...props }, ref) => (
-    <FieldWrap label={label} error={error} hint={hint} required={required}>
+  ({ label, error, hint, required, className, wrapClassName, placeholder, children, ...props }, ref) => (
+    <FieldWrap label={label} error={error} hint={hint} required={required} className={wrapClassName}>
       <div className="relative">
         <select
           ref={ref}

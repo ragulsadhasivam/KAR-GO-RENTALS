@@ -1,7 +1,8 @@
 import { getCurrentAdmin } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { findBlockingBooking, describeBookedWindow } from "@/lib/services/booking";
+import { findBlockingBooking, describeBookedWindow, parsePlanInput } from "@/lib/services/booking";
+import { planEndAt } from "@/lib/rentalPlans";
 import { syncVehicleStatus } from "@/lib/services/vehicleStatus";
 import { nextBookingCode } from "@/lib/services/counter";
 import { customerSchema } from "@/lib/validations";
@@ -43,14 +44,16 @@ export async function POST(req: NextRequest) {
   if (!body.pickupAt || Number.isNaN(pickupAt.getTime())) {
     return NextResponse.json({ error: "Enter a valid pickup date and time." }, { status: 400 });
   }
-  const expectedReturnAt = new Date(body.expectedReturnAt);
-  if (!body.expectedReturnAt || Number.isNaN(expectedReturnAt.getTime())) {
-    return NextResponse.json({ error: "Enter a valid expected return date and time." }, { status: 400 });
+  const parsedPlan = parsePlanInput(body);
+  if ("error" in parsedPlan) {
+    return NextResponse.json({ error: parsedPlan.error }, { status: 400 });
   }
-  if (expectedReturnAt.getTime() <= pickupAt.getTime()) {
-    return NextResponse.json({ error: "Return must be after the pickup date and time." }, { status: 400 });
-  }
-  const window = { from: pickupAt, to: expectedReturnAt };
+  const plan = parsedPlan.plan;
+  // Derived from the plan, never entered: the actual return date/time is
+  // recorded in the return drawer. CUSTOM has no fixed length, so the car
+  // stays blocked from pickup until it is returned.
+  const expectedReturnAt = planEndAt(pickupAt, plan.rentalPlan, plan.planUnits);
+  const window = { from: pickupAt, to: expectedReturnAt ?? new Date(8.64e15) };
   if (!body.vehicleId) {
     return NextResponse.json({ error: "Select a vehicle." }, { status: 400 });
   }
@@ -61,13 +64,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Enter a valid current KM reading." }, { status: 400 });
   }
 
-  for (const [field, label] of [
-    ["dailyRate", "daily rate"],
-    ["extraKmRate", "extra km rate"],
-  ] as const) {
-    const n = Number(body[field]);
-    if (body[field] == null || body[field] === "" || !Number.isFinite(n) || n < 0) {
-      return NextResponse.json({ error: `Enter a valid ${label}.` }, { status: 400 });
+  {
+    const n = Number(body.extraKmRate);
+    if (body.extraKmRate == null || body.extraKmRate === "" || !Number.isFinite(n) || n < 0) {
+      return NextResponse.json({ error: "Enter a valid extra km rate." }, { status: 400 });
     }
   }
   for (const [field, label] of [
@@ -132,7 +132,10 @@ export async function POST(req: NextRequest) {
           expectedReturnAt,
           pickupLocation: body.pickupLocation,
           currentKm: body.currentKm != null && body.currentKm !== "" ? Number(body.currentKm) : null,
-          dailyRate: Number(body.dailyRate),
+          rentalPlan: plan.rentalPlan,
+          planUnits: plan.planUnits,
+          customAmount: plan.customAmount,
+          dailyRate: plan.dailyRate,
           extraHourRate: 0,
           extraKmRate: Number(body.extraKmRate),
           discount: Number(body.discount || 0),

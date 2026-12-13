@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { syncVehicleStatus } from "@/lib/services/vehicleStatus";
 import { vehicleReturnSchema } from "@/lib/validations";
 import { calculateRentalBill } from "@/lib/rentalBilling";
+import { toRentalPlan } from "@/lib/rentalPlans";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await getCurrentAdmin())) {
@@ -31,13 +32,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     );
   }
 
-  // The actual rental duration is only knowable now, from pickup vs actual
-  // return. Recomputed fresh from the single shared calculator (never
-  // manually entered, never incrementally adjusted) so this can't double-
-  // count or drift from what every other screen shows.
+  // Base rent comes from the booked plan. A late return is not charged
+  // automatically: staff extend the plan from the booking edit drawer first.
+  // Recomputed fresh from the single shared calculator so this can't
+  // double-count or drift from what every other screen shows.
   const bill = calculateRentalBill({
     pickupAt: booking.pickupAt,
     returnAt: parsed.data.returnAt,
+    rentalPlan: toRentalPlan(booking.rentalPlan),
+    planUnits: booking.planUnits,
+    customAmount: booking.customAmount,
     dailyRate: booking.dailyRate,
     extraKmRate: booking.extraKmRate,
     extraKm: parsed.data.extraKm,

@@ -68,11 +68,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         create: {
           vehicleId: id,
           dailyRate: Number(pricing.dailyRate),
+          halfDayRate: Number(pricing.halfDayRate) || 0,
           extraHourRate: 0,
           extraKmRate: Number(pricing.extraKmRate),
         },
         update: {
           dailyRate: Number(pricing.dailyRate),
+          ...(pricing.halfDayRate != null && pricing.halfDayRate !== "" ? { halfDayRate: Number(pricing.halfDayRate) || 0 } : {}),
           extraKmRate: Number(pricing.extraKmRate),
         },
       });

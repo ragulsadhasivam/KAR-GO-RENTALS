@@ -18,5 +18,8 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
   });
   if (!booking) notFound();
 
-  return <BookingDetailClient booking={booking} />;
+  // Cars offered when editing the booking (the car can change before handover).
+  const vehicles = await prisma.vehicle.findMany({ include: { pricing: true }, orderBy: { createdAt: "asc" } });
+
+  return <BookingDetailClient booking={booking} vehicles={vehicles} />;
 }

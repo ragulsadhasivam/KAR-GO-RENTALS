@@ -84,6 +84,7 @@ export function CustomerDetailClient({ customer }: { customer: any }) {
           </CardHeader>
           <InfoRow icon={IdCard} label="Licence Number" value={customer.drivingLicenceNumber} />
           <InfoRow icon={Calendar} label="Expiry" value={formatDate(customer.licenceExpiry)} />
+          <ProofThumbs urls={[customer.licenceFrontUrl, customer.licenceBackUrl]} label="Driving licence" />
         </Card>
 
         <Card padding="md">
@@ -92,6 +93,7 @@ export function CustomerDetailClient({ customer }: { customer: any }) {
           </CardHeader>
           <InfoRow icon={IdCard} label="Type" value={customer.idProofType} />
           <InfoRow icon={IdCard} label="Number" value={customer.idProofNumber} />
+          <ProofThumbs urls={[customer.idProofFrontUrl, customer.idProofBackUrl]} label="ID proof" />
         </Card>
 
         <Card padding="md">
@@ -291,6 +293,25 @@ function InfoRow({ icon: Icon, label, value }: { icon: any; label: string; value
         <p className="text-meta mb-0.5">{label}</p>
         <p className="text-[13.5px] text-ink-1 font-medium">{value}</p>
       </div>
+    </div>
+  );
+}
+
+function ProofThumbs({ urls, label }: { urls: (string | null | undefined)[]; label: string }) {
+  const list = urls.filter((u): u is string => !!u);
+  if (!list.length) return null;
+  return (
+    <div className="flex flex-wrap gap-2 mt-3">
+      {list.map((url, i) => (
+        <a key={url} href={url} target="_blank" rel="noreferrer" className="block">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={url}
+            alt={`${label} ${i === 0 ? "front" : "back"}`}
+            className="h-20 w-32 rounded-lg object-cover border border-border hover:border-gold-500/50 transition-colors"
+          />
+        </a>
+      ))}
     </div>
   );
 }

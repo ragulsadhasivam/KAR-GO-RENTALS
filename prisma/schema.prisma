@@ -92,6 +92,8 @@ model VehiclePricing {
   vehicleId      String  @unique
   vehicle        Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
   dailyRate      Float
+  // Price of the 12-hour rental plan. 0 means not set for this car.
+  halfDayRate    Float   @default(0)
   extraHourRate  Float
   extraKmRate    Float
   updatedAt      DateTime @updatedAt
@@ -129,6 +131,11 @@ model Customer {
   idProofNumber          String
   address                String
   emergencyContact       String?
+  // Photos of the proofs the details above were read from (Supabase URLs).
+  licenceFrontUrl        String?
+  licenceBackUrl         String?
+  idProofFrontUrl        String?
+  idProofBackUrl         String?
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
 
@@ -149,12 +156,23 @@ model Booking {
   vehicle          Vehicle   @relation(fields: [vehicleId], references: [id])
 
   pickupAt         DateTime
-  // When the customer plans to return the car. Used only to check that two
-  // bookings for the same car don't overlap; billing uses the actual return.
+  // End of the booked plan (pickupAt + planUnits blocks), derived by the
+  // server, never entered. Used only to check that two bookings for the same
+  // car don't overlap. Null for CUSTOM plans: the car stays blocked until it
+  // is returned. The actual return date/time is entered in the return drawer.
   expectedReturnAt DateTime?
   pickupLocation   String
   currentKm        Int?      // vehicle's odometer reading captured at booking creation
 
+  // Rental plan: "24HR" | "12HR" | "CUSTOM" (see src/lib/rentalPlans.ts).
+  // For 24HR/12HR the base rent is planUnits x dailyRate, and expectedReturnAt
+  // is derived from pickupAt + planUnits blocks. Late returns are handled by
+  // extending planUnits from the booking edit drawer, never automatically.
+  rentalPlan       String    @default("24HR")
+  planUnits        Int       @default(1)
+  // Base rent for the CUSTOM plan, entered manually.
+  customAmount     Float?
+  // Price of one plan block: the 24-hour rate for 24HR, the 12-hour rate for 12HR.
   dailyRate        Float
   // Derived-at-return snapshot of complete rental days (see VehicleReturn for
   // the actual return date/time this was computed from). Never manually
