@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Camera, CheckCircle2, Loader2, ScanText, X, AlertCircle } from "lucide-react";
+import { Camera, CheckCircle2, ImageIcon, Loader2, ScanText, X, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type Tesseract from "tesseract.js";
 import { extractFromIdProof, extractFromLicence, type ExtractedDetails } from "@/lib/proofOcr";
@@ -177,7 +177,13 @@ function Slot({
   onFile: (f: File) => void;
   onRemove: () => void;
 }) {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const galleryRef = useRef<HTMLInputElement>(null);
+  const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (f) onFile(f);
+    e.target.value = "";
+  };
   return (
     <div className="min-w-0">
       <p className="mb-1.5 text-[12px] font-medium text-ink-2">
@@ -187,7 +193,7 @@ function Slot({
       <div className="group relative">
         <button
           type="button"
-          onClick={() => inputRef.current?.click()}
+          onClick={() => galleryRef.current?.click()}
           disabled={uploading}
           className={cn(
             "flex aspect-[1.6] w-full flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border border-dashed bg-surface-2/50 text-ink-3 transition-colors hover:border-gold-500/50 hover:text-ink-1 focus-ring",
@@ -201,8 +207,8 @@ function Slot({
             <Loader2 className="size-4 animate-spin" />
           ) : (
             <>
-              <Camera className="size-4" />
-              <span className="text-[11px]">Upload photo</span>
+              <ImageIcon className="size-4" />
+              <span className="text-[11px]">Choose from gallery</span>
             </>
           )}
         </button>
@@ -217,19 +223,28 @@ function Slot({
           </button>
         )}
       </div>
+      <div className="mt-1.5 flex gap-1.5">
+        <button
+          type="button"
+          onClick={() => cameraRef.current?.click()}
+          disabled={uploading}
+          className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-border-strong px-2 py-1 text-[11px] text-ink-2 transition-colors hover:border-gold-500/50 hover:text-ink-1 disabled:opacity-50 focus-ring"
+        >
+          <Camera className="size-3" /> Camera
+        </button>
+        <button
+          type="button"
+          onClick={() => galleryRef.current?.click()}
+          disabled={uploading}
+          className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-border-strong px-2 py-1 text-[11px] text-ink-2 transition-colors hover:border-gold-500/50 hover:text-ink-1 disabled:opacity-50 focus-ring"
+        >
+          <ImageIcon className="size-3" /> Gallery
+        </button>
+      </div>
       <SlotStatus state={state} error={error} />
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) onFile(f);
-          e.target.value = "";
-        }}
-      />
+      {/* Camera: opens the phone camera. Gallery: no `capture`, so the picker offers photos/files. */}
+      <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onChange} />
+      <input ref={galleryRef} type="file" accept="image/*" className="hidden" onChange={onChange} />
     </div>
   );
 }
