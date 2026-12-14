@@ -5,16 +5,15 @@ import { toast } from "sonner";
 import { Camera, CheckCircle2, ImageIcon, Loader2, ScanText, X, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type Tesseract from "tesseract.js";
-import { extractFromIdProof, extractFromLicence, type ExtractedDetails } from "@/lib/proofOcr";
+import { extractFromLicence, type ExtractedDetails } from "@/lib/proofOcr";
 
-export type ProofSlot = "licenceFrontUrl" | "idProofFrontUrl";
+export type ProofSlot = "licenceFrontUrl";
 export type ProofPhotos = Partial<Record<ProofSlot, string | null>>;
 
-// Front side only. (The Customer table also has licenceBackUrl/idProofBackUrl
-// columns; they are kept for older data but no longer collected.)
-const SLOTS: { key: ProofSlot; label: string; kind: "licence" | "id"; required?: boolean }[] = [
-  { key: "licenceFrontUrl", label: "Driving Licence (front)", kind: "licence", required: true },
-  { key: "idProofFrontUrl", label: "ID Proof (front)", kind: "id", required: true },
+// Only the front of the driving licence is collected. (The Customer table still has
+// licenceBackUrl / idProofType / idProofNumber / idProof*Url columns for older data.)
+const SLOTS: { key: ProofSlot; label: string; required?: boolean }[] = [
+  { key: "licenceFrontUrl", label: "Driving Licence (front)", required: true },
 ];
 
 const FIELD_LABELS: Record<keyof ExtractedDetails, string> = {
@@ -129,13 +128,13 @@ export function ProofScanner({
     }
   }
 
-  async function read(slot: ProofSlot, kind: "licence" | "id", file: File) {
+  async function read(slot: ProofSlot, file: File) {
     setState((s) => ({ ...s, [slot]: { status: "reading" } }));
     try {
       const worker = await getWorker();
       const image = await prepareForOcr(file);
       const { data } = await worker.recognize(image);
-      const details = kind === "licence" ? extractFromLicence(data.text ?? "") : extractFromIdProof(data.text ?? "");
+      const details = extractFromLicence(data.text ?? "");
       const clean = Object.fromEntries(Object.entries(details).filter(([, v]) => !!v)) as ExtractedDetails;
       const found = Object.keys(clean).map((k) => FIELD_LABELS[k as keyof ExtractedDetails]);
       setState((s) => ({ ...s, [slot]: { status: found.length ? "done" : "failed", found } }));
@@ -146,13 +145,13 @@ export function ProofScanner({
     }
   }
 
-  function handleFile(slot: ProofSlot, kind: "licence" | "id", file: File) {
+  function handleFile(slot: ProofSlot, file: File) {
     if (!file.type.startsWith("image/")) {
       toast.error("Upload a photo (JPG or PNG) of the card.");
       return;
     }
     void upload(slot, file);
-    void read(slot, kind, file);
+    void read(slot, file);
   }
 
   return (
@@ -160,11 +159,11 @@ export function ProofScanner({
       <div className="mb-3 flex items-start gap-2.5 rounded-xl border border-gold-500/25 bg-gold-500/5 px-3.5 py-3 text-[12.5px] text-ink-2">
         <ScanText className="size-4 mt-0.5 shrink-0 text-gold-300" />
         <p>
-          Upload a clear photo of the front of the driving licence and of an ID proof. The details are read automatically and filled in
-          below. Check them before saving.
+          Upload a clear photo of the front of the driving licence. The name, licence number, expiry date and address are read
+          automatically and filled in below. Check them before saving.
         </p>
       </div>
-      <div className="grid grid-cols-2 gap-3 max-w-md">
+      <div className="grid grid-cols-1 gap-3 max-w-[260px]">
         {SLOTS.map((slot) => (
           <Slot
             key={slot.key}
@@ -174,7 +173,7 @@ export function ProofScanner({
             uploading={!!uploading[slot.key]}
             state={state[slot.key]}
             error={errors?.[slot.key]}
-            onFile={(f) => handleFile(slot.key, slot.kind, f)}
+            onFile={(f) => handleFile(slot.key, f)}
             onRemove={() => {
               onPhotosChange({ [slot.key]: null });
               setState((s) => ({ ...s, [slot.key]: undefined }));

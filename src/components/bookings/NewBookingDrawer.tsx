@@ -12,7 +12,7 @@ import { PlanFields, type PlanValue } from "./PlanFields";
 import { ProofScanner } from "@/components/customers/ProofScanner";
 import { fillEmptyFields } from "@/lib/proofOcr";
 import { planRateFromPricing } from "@/lib/rentalPlans";
-import { PAYMENT_METHODS, ID_PROOF_TYPES } from "@/lib/constants";
+import { PAYMENT_METHODS } from "@/lib/constants";
 import { cn, vehicleName } from "@/lib/utils";
 
 interface NewBookingDrawerProps {
@@ -33,7 +33,6 @@ export function NewBookingDrawer({ open, onOpenChange, vehicles }: NewBookingDra
     idProofType: "",
     idProofNumber: "",
     address: "",
-    emergencyContact: "",
     licenceFrontUrl: null as string | null,
     licenceBackUrl: null as string | null,
     idProofFrontUrl: null as string | null,
@@ -76,13 +75,10 @@ export function NewBookingDrawer({ open, onOpenChange, vehicles }: NewBookingDra
     if (mode === "existing" && !customer) e.customer = "Select a customer";
     if (mode === "new") {
       if (!newCustomer.licenceFrontUrl) e.licenceFrontUrl = "Required";
-      if (!newCustomer.idProofFrontUrl) e.idProofFrontUrl = "Required";
       if (!newCustomer.fullName.trim()) e.fullName = "Required";
       if (!/^[6-9]\d{9}$/.test(newCustomer.mobile)) e.mobile = "Enter a valid 10-digit mobile number";
       if (!newCustomer.drivingLicenceNumber.trim()) e.drivingLicenceNumber = "Required";
       if (!newCustomer.licenceExpiry) e.licenceExpiry = "Required";
-      if (!newCustomer.idProofType) e.idProofType = "Required";
-      if (!newCustomer.idProofNumber.trim()) e.idProofNumber = "Required";
       if (!newCustomer.address.trim()) e.address = "Required";
     }
     if (!vehicleId) e.vehicleId = "Select a vehicle";
@@ -206,11 +202,7 @@ export function NewBookingDrawer({ open, onOpenChange, vehicles }: NewBookingDra
                 value={newCustomer.mobile}
                 error={errors.mobile}
                 onChange={(e) => setNewCustomer((c) => ({ ...c, mobile: e.target.value.replace(/\D/g, "").slice(0, 10) }))}
-              />
-              <Input
-                label="Emergency Contact"
-                value={newCustomer.emergencyContact}
-                onChange={(e) => setNewCustomer((c) => ({ ...c, emergencyContact: e.target.value.replace(/\D/g, "").slice(0, 10) }))}
+                wrapClassName="sm:col-span-2"
               />
               <Input
                 label="Driving Licence Number"
@@ -226,27 +218,6 @@ export function NewBookingDrawer({ open, onOpenChange, vehicles }: NewBookingDra
                 value={newCustomer.licenceExpiry}
                 error={errors.licenceExpiry}
                 onChange={(e) => setNewCustomer((c) => ({ ...c, licenceExpiry: e.target.value }))}
-              />
-              <Select
-                label="ID Proof Type"
-                required
-                placeholder="Select"
-                value={newCustomer.idProofType}
-                error={errors.idProofType}
-                onChange={(e) => setNewCustomer((c) => ({ ...c, idProofType: e.target.value }))}
-              >
-                {ID_PROOF_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </Select>
-              <Input
-                label="ID Proof Number"
-                required
-                value={newCustomer.idProofNumber}
-                error={errors.idProofNumber}
-                onChange={(e) => setNewCustomer((c) => ({ ...c, idProofNumber: e.target.value.toUpperCase() }))}
               />
               <Input
                 label="Address"

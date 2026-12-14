@@ -85,8 +85,10 @@ export const customerSchema = z.object({
   mobile: z.string().regex(phoneRegex, "Enter a valid 10-digit mobile number"),
   drivingLicenceNumber: requiredStr("Driving licence number"),
   licenceExpiry: z.coerce.date(),
-  idProofType: requiredStr("ID proof type"),
-  idProofNumber: requiredStr("ID proof number"),
+  // No longer collected (the driving licence is the only proof); the DB columns are
+  // NOT NULL, so new customers store "". Older customers keep their saved values.
+  idProofType: z.string().optional().default(""),
+  idProofNumber: z.string().optional().default(""),
   address: requiredStr("Address"),
   emergencyContact: z.string().optional().nullable(),
   licenceFrontUrl: z.string().optional().nullable(),

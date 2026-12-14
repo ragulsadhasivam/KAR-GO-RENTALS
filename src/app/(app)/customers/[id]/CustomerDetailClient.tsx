@@ -87,21 +87,23 @@ export function CustomerDetailClient({ customer }: { customer: any }) {
           <ProofThumbs urls={[customer.licenceFrontUrl, customer.licenceBackUrl]} label="Driving licence" />
         </Card>
 
-        <Card padding="md">
-          <CardHeader>
-            <CardTitle>ID Proof</CardTitle>
-          </CardHeader>
-          <InfoRow icon={IdCard} label="Type" value={customer.idProofType} />
-          <InfoRow icon={IdCard} label="Number" value={customer.idProofNumber} />
-          <ProofThumbs urls={[customer.idProofFrontUrl, customer.idProofBackUrl]} label="ID proof" />
-        </Card>
+        {(customer.idProofType || customer.idProofNumber || customer.idProofFrontUrl || customer.idProofBackUrl) && (
+          <Card padding="md">
+            <CardHeader>
+              <CardTitle>ID Proof</CardTitle>
+            </CardHeader>
+            <InfoRow icon={IdCard} label="Type" value={customer.idProofType || "—"} />
+            <InfoRow icon={IdCard} label="Number" value={customer.idProofNumber || "—"} />
+            <ProofThumbs urls={[customer.idProofFrontUrl, customer.idProofBackUrl]} label="ID proof" />
+          </Card>
+        )}
 
         <Card padding="md">
           <CardHeader>
             <CardTitle>Contact</CardTitle>
           </CardHeader>
           <InfoRow icon={Phone} label="Mobile" value={customer.mobile} />
-          <InfoRow icon={Phone} label="Emergency Contact" value={customer.emergencyContact || "—"} />
+          {customer.emergencyContact && <InfoRow icon={Phone} label="Emergency Contact" value={customer.emergencyContact} />}
           <InfoRow icon={MapPin} label="Address" value={customer.address} />
         </Card>
       </div>

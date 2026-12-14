@@ -58,7 +58,7 @@ function findName(lines: string[]) {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (/(father|husband|guardian|s\/o|d\/o|w\/o|son|daughter|wife)/i.test(line)) continue;
-    const m = line.match(/\bname\b\s*[:.\-]?\s*(.*)$/i);
+    const m = line.match(/\bn[ao]r?[mn][aeo]\b\s*[:.\-]?\s*(.*)$/i);
     if (!m) continue;
     const sameLine = cleanName(m[1]);
     if (sameLine) return sameLine;
@@ -69,10 +69,20 @@ function findName(lines: string[]) {
   for (let i = 1; i < lines.length; i++) {
     if (/(DOB|D\.O\.B|date of birth|year of birth|YoB)/i.test(lines[i])) {
       for (let j = i - 1; j >= Math.max(0, i - 2); j--) {
+        if (/\d/.test(lines[j])) continue; // a name line has no digits (skips address/PIN lines)
         const n = cleanName(lines[j]);
         if (n) return n;
       }
     }
+  }
+  // Licence card layouts differ and OCR often drops the "Name" label: take the first
+  // all-letters line (2+ words) that comes after the licence-number / issue-date lines.
+  const anchor = lines.findIndex((l) => /\b[A-Z]{2}[\s-]?\d{2}[\s-]?(?:19|20)\d{2}/i.test(l) || /\bDL\s*No/i.test(l));
+  for (let i = anchor + 1; i < lines.length && anchor !== -1; i++) {
+    const l = lines[i];
+    if (/\d/.test(l) || !/^[A-Za-z .]+$/.test(l) || !l.includes(" ")) continue;
+    const n = cleanName(l);
+    if (n && n.split(" ").length >= 2) return n;
   }
   return undefined;
 }
@@ -126,11 +136,11 @@ function findLicenceNumber(text: string) {
   return undefined;
 }
 
-function findAddress(lines: string[]) {
-  const start = lines.findIndex((l) => /\baddress\b|\badd\s*:/i.test(l));
-  if (start === -1) return undefined;
+function findAddress(lines: string[], name?: string) {
+  const start = lines.findIndex((l) => /\baddr?e?s{0,2}\b\s*[:.\-]|\baddress\b|\badd\s*:/i.test(l));
+  if (start === -1) return addressFromPin(lines, name);
   const parts: string[] = [];
-  const first = lines[start].replace(/^.*?\badd(?:ress)?\b\s*[:.\-]?\s*/i, "").trim();
+  const first = lines[start].replace(/^.*?\badd(?:r(?:ess)?)?\b\s*[:.\-]?\s*/i, "").trim();
   if (first) parts.push(first);
   for (let i = start + 1; i < lines.length && parts.length < 6; i++) {
     const line = lines[i];
@@ -144,6 +154,20 @@ function findAddress(lines: string[]) {
     .replace(/[^A-Za-z0-9 ,./\-#()]/g, "")
     .replace(/\s+/g, " ")
     .trim();
+  return address.length >= 10 ? address.slice(0, 250) : undefined;
+}
+
+/** No "Address" label found: take the lines that end at a 6-digit PIN code. */
+function addressFromPin(lines: string[], name?: string) {
+  const pinAt = lines.findIndex((l) => /(?<![\d-])[1-9]\d{2}\s?\d{3}(?!\d)/.test(l) && !/\b[A-Z]{2}[\s-]?\d{2}[\s-]?(?:19|20)\d{2}/i.test(l) && !/\d{1,2}[-/.]\d{1,2}[-/.]\d{4}/.test(l));
+  if (pinAt === -1) return undefined;
+  const parts: string[] = [lines[pinAt]];
+  for (let i = pinAt - 1; i >= 0 && parts.length < 4; i--) {
+    const l = lines[i];
+    if ((name && l.toLowerCase().includes(name.toLowerCase())) || LABEL_WORDS.test(l) || /\d{1,2}[-/.]\d{1,2}[-/.]\d{4}/.test(l) || (l.match(/[A-Za-z]/g)?.length ?? 0) < 4) break;
+    parts.unshift(l);
+  }
+  const address = parts.join(", ").replace(/[^A-Za-z0-9 ,./\-#()]/g, "").replace(/\s+/g, " ").trim();
   return address.length >= 10 ? address.slice(0, 250) : undefined;
 }
 
@@ -167,11 +191,12 @@ function findIdProof(text: string): Pick<ExtractedDetails, "idProofType" | "idPr
 /** Details from a driving licence photo (front or back). */
 export function extractFromLicence(text: string): ExtractedDetails {
   const lines = cleanLines(text);
+  const fullName = findName(lines);
   return {
-    fullName: findName(lines),
+    fullName,
     drivingLicenceNumber: findLicenceNumber(text),
     licenceExpiry: findLicenceExpiry(text),
-    address: findAddress(lines),
+    address: findAddress(lines, fullName),
   };
 }
 

@@ -4,9 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Modal } from "@/components/ui/Modal";
-import { Input, Select } from "@/components/ui/Field";
+import { Input } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
-import { ID_PROOF_TYPES } from "@/lib/constants";
 import { ProofScanner } from "./ProofScanner";
 import { fillEmptyFields } from "@/lib/proofOcr";
 
@@ -20,7 +19,6 @@ export interface CustomerFormValue {
   idProofType: string;
   idProofNumber: string;
   address: string;
-  emergencyContact: string;
   licenceFrontUrl: string | null;
   licenceBackUrl: string | null;
   idProofFrontUrl: string | null;
@@ -35,7 +33,6 @@ export const emptyCustomerForm: CustomerFormValue = {
   idProofType: "",
   idProofNumber: "",
   address: "",
-  emergencyContact: "",
   licenceFrontUrl: null,
   licenceBackUrl: null,
   idProofFrontUrl: null,
@@ -62,7 +59,6 @@ export function CustomerFormModal({ open, onOpenChange, customer, onCreated }: C
           idProofType: customer.idProofType,
           idProofNumber: customer.idProofNumber,
           address: customer.address,
-          emergencyContact: customer.emergencyContact ?? "",
           licenceFrontUrl: customer.licenceFrontUrl ?? null,
           licenceBackUrl: customer.licenceBackUrl ?? null,
           idProofFrontUrl: customer.idProofFrontUrl ?? null,
@@ -81,13 +77,10 @@ export function CustomerFormModal({ open, onOpenChange, customer, onCreated }: C
     const e: Record<string, string> = {};
     // New customers need proof photos; older customers may not have them yet.
     if (!isEdit && !form.licenceFrontUrl) e.licenceFrontUrl = "Required";
-    if (!isEdit && !form.idProofFrontUrl) e.idProofFrontUrl = "Required";
     if (!form.fullName.trim()) e.fullName = "Required";
     if (!PHONE_RE.test(form.mobile)) e.mobile = "Enter a valid 10-digit mobile number";
     if (!form.drivingLicenceNumber.trim()) e.drivingLicenceNumber = "Required";
     if (!form.licenceExpiry) e.licenceExpiry = "Required";
-    if (!form.idProofType) e.idProofType = "Required";
-    if (!form.idProofNumber.trim()) e.idProofNumber = "Required";
     if (!form.address.trim()) e.address = "Required";
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -157,11 +150,7 @@ export function CustomerFormModal({ open, onOpenChange, customer, onCreated }: C
           value={form.mobile}
           error={errors.mobile}
           onChange={(e) => set("mobile", e.target.value.replace(/\D/g, "").slice(0, 10))}
-        />
-        <Input
-          label="Emergency Contact"
-          value={form.emergencyContact}
-          onChange={(e) => set("emergencyContact", e.target.value.replace(/\D/g, "").slice(0, 10))}
+          wrapClassName="sm:col-span-2"
         />
         <Input
           label="Driving Licence Number"
@@ -177,27 +166,6 @@ export function CustomerFormModal({ open, onOpenChange, customer, onCreated }: C
           value={form.licenceExpiry}
           error={errors.licenceExpiry}
           onChange={(e) => set("licenceExpiry", e.target.value)}
-        />
-        <Select
-          label="ID Proof Type"
-          required
-          placeholder="Select ID proof"
-          value={form.idProofType}
-          error={errors.idProofType}
-          onChange={(e) => set("idProofType", e.target.value)}
-        >
-          {ID_PROOF_TYPES.map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </Select>
-        <Input
-          label="ID Proof Number"
-          required
-          value={form.idProofNumber}
-          error={errors.idProofNumber}
-          onChange={(e) => set("idProofNumber", e.target.value.toUpperCase())}
         />
         <Input
           label="Address"
