@@ -47,6 +47,29 @@ async function prepareForOcr(file: File): Promise<HTMLCanvasElement | File> {
 }
 
 /**
+ * Phone photos are often 4-12 MB, but the server (Vercel) rejects request bodies over 4.5 MB.
+ * Resize to max 2000px and re-encode as JPEG (about 300-900 KB, still sharp enough to read).
+ * Falls back to the original file if the browser cannot decode it.
+ */
+async function compressForUpload(file: File): Promise<File> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    if (!blob || (blob.size >= file.size && file.size < 4 * 1024 * 1024 && file.type === "image/jpeg")) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+  } catch {
+    return file;
+  }
+}
+
+/**
  * Upload slots for the driving licence and ID proof. Each photo is saved
  * (Supabase, via /api/upload) and read on this device with Tesseract OCR;
  * any details found are passed to `onExtracted` so the form can fill them in
@@ -87,15 +110,20 @@ export function ProofScanner({
   async function upload(slot: ProofSlot, file: File) {
     setUploading((u) => ({ ...u, [slot]: true }));
     try {
+      const small = await compressForUpload(file);
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", small);
       formData.append("folder", "customer-proofs");
       const res = await fetch("/api/upload", { method: "POST", body: formData });
-      if (!res.ok) throw new Error();
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error ?? (res.status === 413 ? "Photo is too large" : `Upload failed (${res.status})`));
+      }
       const data = await res.json();
       onPhotosChange({ [slot]: data.url });
-    } catch {
-      toast.error("Photo upload failed. Please try again.");
+    } catch (err) {
+      console.error("Proof upload failed", err);
+      toast.error(err instanceof Error && err.message ? `${err.message}. Please try again.` : "Photo upload failed. Please try again.");
     } finally {
       setUploading((u) => ({ ...u, [slot]: false }));
     }
