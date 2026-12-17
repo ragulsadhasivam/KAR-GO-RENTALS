@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { findBlockingBooking, describeBookedWindow, parsePlanInput } from "@/lib/services/booking";
 import { syncVehicleStatus } from "@/lib/services/vehicleStatus";
+import { syncBookingToCalendar } from "@/lib/services/googleCalendar";
 import { planEndAt } from "@/lib/rentalPlans";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -112,6 +113,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       }
       return saved;
     });
+    await syncBookingToCalendar(id);
     return NextResponse.json({ booking: updated });
   } catch (err: any) {
     if (err?.message === "VEHICLE_TAKEN") {

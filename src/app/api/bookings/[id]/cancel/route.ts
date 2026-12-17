@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentAdmin } from "@/lib/auth";
+import { syncBookingToCalendar } from "@/lib/services/googleCalendar";
 import { syncVehicleStatus } from "@/lib/services/vehicleStatus";
 
 /**
@@ -44,5 +45,6 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     return result;
   });
 
+  await syncBookingToCalendar(id);
   return NextResponse.json({ booking: updated }, { status: 200 });
 }

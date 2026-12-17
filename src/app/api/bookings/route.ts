@@ -6,6 +6,7 @@ import { planEndAt } from "@/lib/rentalPlans";
 import { syncVehicleStatus } from "@/lib/services/vehicleStatus";
 import { nextBookingCode } from "@/lib/services/counter";
 import { customerSchema } from "@/lib/validations";
+import { syncBookingToCalendar } from "@/lib/services/googleCalendar";
 import { sendBookingConfirmationWhatsApp } from "@/lib/services/bookingWhatsapp";
 
 export async function GET(req: NextRequest) {
@@ -156,6 +157,9 @@ export async function POST(req: NextRequest) {
       await syncVehicleStatus(body.vehicleId, tx);
       return created;
     });
+
+    // Never throws; awaited so serverless doesn't freeze it mid-request.
+    await syncBookingToCalendar(booking.id);
 
     // The booking is already saved at this point — a WhatsApp failure must
     // never turn into a failed booking creation, so this is deliberately
